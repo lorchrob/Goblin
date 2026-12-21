@@ -55,6 +55,18 @@
     "re.++", RE_CONCAT ;
     "re.*", RE_STAR ; 
   ] 
+
+  (* Accounts for newlines inside a token, so later positions keep the right
+     line and column *)
+  let advance_lines lexbuf s =
+    match String.rindex_opt s '\n' with
+    | None -> ()
+    | Some last ->
+      let lines = String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0 s in
+      let p = lexbuf.Lexing.lex_curr_p in
+      lexbuf.Lexing.lex_curr_p <- { p with
+        pos_lnum = p.pos_lnum + lines;
+        pos_bol = Lexing.lexeme_start lexbuf + last + 1 }
 }
 
 let white = [' ' '\t']+
@@ -72,7 +84,7 @@ rule read =
   parse
   | white { read lexbuf }
   | newline { Lexing.new_line lexbuf ; read lexbuf }
-  | "//" [^ '\n']* '\n' { read lexbuf }
+  | "//" [^ '\n']* { read lexbuf }
   | ":=" { Utils.debug_print Format.pp_print_string Format.std_formatter ":="; GETS }
   | "::=" { Utils.debug_print Format.pp_print_string Format.std_formatter "::="; PRODUCTION }
   | "::" { Utils.debug_print Format.pp_print_string Format.std_formatter "::"; TYPEANNOT }
@@ -104,6 +116,7 @@ rule read =
   | '"' ([^ '"'] | "\"\"")* '"' as s   {
     let content = String.sub s 1 (String.length s - 2) in
     Utils.debug_print Format.pp_print_string Format.std_formatter ("\"" ^ content ^ "\" ");
+    advance_lines lexbuf s;
     (* Literals are SMT-LIB strings, decoded so Goblin and the solver agree on their bytes *)
     match Utils.unescape_smt_string content with
     | decoded -> STRING decoded

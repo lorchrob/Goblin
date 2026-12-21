@@ -1841,6 +1841,17 @@ let multiple_solutions_exhausted () =
   multiple_solutions "multiple-solutions-small.gbl" ~num:10 ~per_iter:2
   |> check_solutions ~expected:3
 
+(* Positions are derived from the line start, so every newline the lexer
+   consumes has to advance it *)
+let position_after_comment () =
+  expect_error "../../../test/test_cases/position-after-comment.gbl" "line 2, column 14"
+
+let position_after_multiline_string () =
+  expect_error "../../../test/test_cases/position-after-multiline-string.gbl" "line 2, column 5"
+
+let comment_at_eof () =
+  expect_ok "../../../test/test_cases/comment-at-eof.gbl"
+
 let () =
   run "My_module" [
     "name_dot", [test_case "name_dot" `Quick name_dot];
@@ -2089,6 +2100,9 @@ let () =
     "multiple_solutions_exact", [test_case "multiple_solutions_exact" `Quick multiple_solutions_exact];
     "multiple_solutions_full_batch", [test_case "multiple_solutions_full_batch" `Quick multiple_solutions_full_batch];
     "multiple_solutions_exhausted", [test_case "multiple_solutions_exhausted" `Quick multiple_solutions_exhausted];
+    "position_after_comment", [test_case "position_after_comment" `Quick position_after_comment];
+    "position_after_multiline_string", [test_case "position_after_multiline_string" `Quick position_after_multiline_string];
+    "comment_at_eof", [test_case "comment_at_eof" `Quick comment_at_eof];
     (*"msg2", [test_case "msg2" `Quick msg2]; *)
     (*"dd_test_another_ambiguous_reference_2", [test_case "dd_test_another_ambiguous_reference_2" `Quick dd_test_another_ambiguous_reference_2]; *)
 
