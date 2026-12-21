@@ -1,0 +1,3 @@
+// A comment line must advance the line counter
+<S> ::= <A> { <A> = true; };
+<A> :: Int;

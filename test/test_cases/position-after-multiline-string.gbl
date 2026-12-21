@@ -1,0 +1,4 @@
+<S> ::= <A> <B> { <B> = "a
+bc"; <A> = true; };
+<A> :: Int;
+<B> :: String;
