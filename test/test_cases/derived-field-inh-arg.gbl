@@ -1,4 +1,4 @@
-//!! A derived field passed as an inherited attribute argument is rejected
+// A derived field passed as an inherited attribute argument is rejected
 <S> ::= <A> <L>(<A>) { <A> <- 7; };
 <L>(v :: Int) ::= <E> { <E> = v; };
 <A> :: Int;

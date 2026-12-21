@@ -1,4 +1,4 @@
-//!! Synthesized attribute names reach the SMT symbol too
+// Synthesized attribute names reach the SMT symbol too
 <S> ::= <L> { <L>.a.b > 0; };
 <L> ::= <E> { a.b := 1; };
 <E> :: Int;
