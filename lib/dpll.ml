@@ -879,9 +879,9 @@ let dpll: TypeChecker.context -> A.semantic_constraint Nt.StubMap.t -> A.ast -> 
   exit_flag := false;
   if !Flags.multiple_solutions then (
     num_iterations := 0;
-    let batch_size = 
-      if num_solutions_to_find = (-1) then sols_per_iter 
-      else min sols_per_iter (num_solutions_to_find - !num_solutions) 
+    let batch_size = match num_solutions_to_find with 
+    | None -> sols_per_iter 
+    | Some n -> min sols_per_iter (n - !num_solutions) 
     in
 
     if !Flags.debug then Format.fprintf Format.std_formatter "Generating %d solutions\n" batch_size;
@@ -893,7 +893,9 @@ let dpll: TypeChecker.context -> A.semantic_constraint Nt.StubMap.t -> A.ast -> 
     let models = generate_n_solutions emit batch_size ast model r derivation_tree declared_variables 
                 solver blocking_clause_vars !variable_stack assertion_level in 
     num_solutions := !num_solutions + List.length models;
-    exit_flag := num_solutions_to_find = (-1) || !num_solutions < num_solutions_to_find;
+    exit_flag := (match num_solutions_to_find with 
+    | None -> true 
+    | Some n -> !num_solutions < n);
 
     (* Need to pop all the way back to zeroth level so we can assert persisting blocking clause *)
     let pop_cmd = Format.asprintf "(pop %d)" !assertion_level in 

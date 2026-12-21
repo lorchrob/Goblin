@@ -1763,7 +1763,7 @@ let string_nonprintable_len () =
 let string_alphabet_bound () =
   let saved = !Flags.multiple_solutions, !Flags.num_solutions, !Flags.sols_per_iter in
   Flags.multiple_solutions := true;
-  Flags.num_solutions := 400;
+  Flags.num_solutions := Some 400;
   Flags.sols_per_iter := 400;
   Fun.protect
     ~finally:(fun () ->
@@ -1805,7 +1805,7 @@ let multiple_solutions file ~num ~per_iter =
   Format.pp_print_flush Format.std_formatter ();
   Format.pp_set_formatter_output_functions Format.std_formatter (Buffer.add_substring buf) ignore;
   Flags.multiple_solutions := true;
-  Flags.num_solutions := num;
+  Flags.num_solutions := Some num;
   Flags.sols_per_iter := per_iter;
   Flags.seed := Some 1;
   ignore (main_pipeline ("../../../test/test_cases/" ^ file));
