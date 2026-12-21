@@ -12,8 +12,12 @@ let issue_solver_command: string -> solver_instance -> unit
   output_string solver.out_channel cmd_string;
   flush solver.out_channel
 
+let solver_exited () =
+  Utils.error_no_pos "the solver exited unexpectedly"
+
 let read_check_sat_response solver = 
-  input_line solver.in_channel
+  try input_line solver.in_channel
+  with End_of_file -> solver_exited ()
 
 (* Parenthesis depth after reading `s`, starting from `depth` inside or outside
    a string literal. SMT-LIB writes an embedded double quote as "" *)
@@ -51,7 +55,7 @@ let read_get_model_response solver =
         let acc = acc ^ "\n" ^ line in
         if String.trim line = ")" then acc
         else loop acc
-    with End_of_file -> acc
+    with End_of_file -> solver_exited ()
   in
   let result = loop "" in
   result
