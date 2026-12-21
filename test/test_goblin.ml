@@ -1764,6 +1764,24 @@ let string_nonprintable_len () =
   let _, output, _ = main_pipeline "../../../test/test_cases/string-nonprintable-len.gbl" in
   check string "one NUL character" "\000\n" output
 
+(* Grammar literals are decoded the way the solver reads them, so a derived
+   field built from the same literal must serialize to the same bytes *)
+let string_literal_escape () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-literal-escape.gbl" in
+  check string "two BEL bytes" "\007\007\n" output
+
+let string_literal_escape_concat () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-literal-escape-concat.gbl" in
+  check string "xAy twice" "xAyxAy\n" output
+
+let string_literal_utf8 () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-literal-utf8.gbl" in
+  check string "the UTF-8 bytes of the literal" "\xc3\xa9\n" output
+
+let string_literal_wide () =
+  expect_error "../../../test/test_cases/string-literal-wide.gbl"
+    "invalid string literal: code point U+100 has no single-byte encoding"
+
 (* Blocking clauses filter the model by these names, so any divergence between
    the two encodings silently blocks nothing and every solution repeats *)
 let blocking_clause_var_names () =
@@ -1839,6 +1857,10 @@ let () =
     "negative_int", [test_case "negative_int" `Quick negative_int];
     "string_quote_len", [test_case "string_quote_len" `Quick string_quote_len];
     "string_nonprintable_len", [test_case "string_nonprintable_len" `Quick string_nonprintable_len];
+    "string_literal_escape", [test_case "string_literal_escape" `Quick string_literal_escape];
+    "string_literal_escape_concat", [test_case "string_literal_escape_concat" `Quick string_literal_escape_concat];
+    "string_literal_utf8", [test_case "string_literal_utf8" `Quick string_literal_utf8];
+    "string_literal_wide", [test_case "string_literal_wide" `Quick string_literal_wide];
     "blocking_clause_var_names", [test_case "blocking_clause_var_names" `Quick blocking_clause_var_names];
 
 

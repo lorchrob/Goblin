@@ -1,0 +1,4 @@
+//!! "\u{7}" is one byte to the solver, so a derived field with the same literal must be too
+<S> ::= <A> <B> { <A> = "\u{7}"; <B> <- "\u{7}"; };
+<A> :: String;
+<B> :: String;
