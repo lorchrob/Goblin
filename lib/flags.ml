@@ -174,5 +174,7 @@ let parse_args () =
 
   let info = Cmd.info "goblin" in
   let cmd = Cmd.v info term in
-  let _ = Cmd.eval cmd in 
-  ()
+  (* Help and command-line errors are complete once cmdliner has reported them *)
+  match Cmd.eval_value' cmd with
+  | `Ok () -> ()
+  | `Exit code -> exit code
