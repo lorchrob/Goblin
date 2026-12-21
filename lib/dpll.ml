@@ -573,7 +573,7 @@ let push_blocking_clause variable_stack model dt declared_variables solver block
    and returns their models *)
 let rec generate_n_solutions emit n ast model r derivation_tree declared_variables solver blocking_clause_vars variable_stack assertion_level = 
   emit r;
-  if n = 1 then 
+  if n <= 1 then 
     [model] 
   else (
     push_blocking_clause variable_stack model derivation_tree declared_variables solver blocking_clause_vars assertion_level false;
