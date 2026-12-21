@@ -592,21 +592,24 @@ let push_blocking_clause variable_stack model dt declared_variables solver block
   in
   Smt.issue_solver_command blocking_clause_str solver  
 
-let rec generate_n_solutions n ast model r derivation_tree declared_variables solver blocking_clause_vars variable_stack assertion_level = 
-  if n = 1 then 
-    [model, r] 
+(* Emits up to n solutions for the current derivation tree, starting with (model, r), 
+   and returns their models *)
+let rec generate_n_solutions emit n ast model r derivation_tree declared_variables solver blocking_clause_vars variable_stack assertion_level = 
+  emit r;
+  if n <= 1 then 
+    [model] 
   else (
     push_blocking_clause variable_stack model derivation_tree declared_variables solver blocking_clause_vars assertion_level false;
     let model2 = get_smt_result ast solver true in   
     match model2 with 
     | Some (Ok model2) -> (* sat *)
       if !Flags.debug then Format.pp_print_string Format.std_formatter "it was SAT, instantiating in derivation tree\n"; 
-      derivation_tree := instantiate_terminals model2 !derivation_tree; 
+      derivation_tree := instantiate_terminals model2 !derivation_tree |> fill_unconstrained_nonterminals; 
       let r2 = solver_ast_of_derivation_tree !derivation_tree in 
-      (model, r) :: (generate_n_solutions (n-1) ast model2 r2 derivation_tree declared_variables solver blocking_clause_vars variable_stack assertion_level) 
+      model :: (generate_n_solutions emit (n-1) ast model2 r2 derivation_tree declared_variables solver blocking_clause_vars variable_stack assertion_level) 
     | None  
     | Some (Error ()) -> 
-      [model, r]
+      [model]
   )
    
 
@@ -876,21 +879,23 @@ let dpll: TypeChecker.context -> A.semantic_constraint Nt.StubMap.t -> A.ast -> 
   exit_flag := false;
   if !Flags.multiple_solutions then (
     num_iterations := 0;
-    num_solutions := !num_solutions + sols_per_iter;
-    exit_flag := (!num_solutions <= num_solutions_to_find) || num_solutions_to_find = (-1);
+    let batch_size = match num_solutions_to_find with 
+    | None -> sols_per_iter 
+    | Some n -> min sols_per_iter (n - !num_solutions) 
+    in
 
-    if !Flags.debug then Format.fprintf Format.std_formatter "Generating %d solutions\n" sols_per_iter;
-    let models, rs = generate_n_solutions sols_per_iter ast model r derivation_tree declared_variables 
-                solver blocking_clause_vars !variable_stack assertion_level |> List.split in 
-
-    (* Compute dependencies and output *)
+    if !Flags.debug then Format.fprintf Format.std_formatter "Generating %d solutions\n" batch_size;
     Format.pp_print_flush Format.std_formatter ();
-    let () = List.iter (fun r -> 
+    let emit r = 
       let r = ComputeDeps.compute_deps dep_map r in
-      Format.fprintf Format.std_formatter "$\n%a" 
-        SA.pp_print_solver_ast r;
-    ) rs in
-    Format.pp_print_flush Format.std_formatter ();
+      Format.fprintf Format.std_formatter "$\n%a@?" SA.pp_print_solver_ast r
+    in
+    let models = generate_n_solutions emit batch_size ast model r derivation_tree declared_variables 
+                solver blocking_clause_vars !variable_stack assertion_level in 
+    num_solutions := !num_solutions + List.length models;
+    exit_flag := (match num_solutions_to_find with 
+    | None -> true 
+    | Some n -> !num_solutions < n);
 
     (* Need to pop all the way back to zeroth level so we can assert persisting blocking clause *)
     let pop_cmd = Format.asprintf "(pop %d)" !assertion_level in 

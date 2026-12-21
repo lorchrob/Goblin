@@ -23,10 +23,10 @@ let multiple_solutions = ref false
 let filename = ref None
 let selected_engine = ref DpllMono
 let output_format = ref SExpression 
-let num_solutions = ref (-1) 
+let num_solutions = ref None 
 let starting_depth_limit = ref 5 
 let restart_rate = ref 10000 
-let sols_per_iter = ref 10 
+let sols_per_iter = ref 100 
 let seed = ref None
 
 let parse_args () = 
@@ -110,8 +110,8 @@ let parse_args () =
   in
 
   let num_solutions_flag =
-    let doc = "Specify the approximate number of solutions to produce when --multiple-solutions is enabled (DEFAULT: infinitely many if --multiple_solutions is enabled, and otherwise 1)" in
-    Arg.(value & opt int (-1) & info ["num-solutions"] ~doc)
+    let doc = "Specify the number of solutions to produce when --multiple-solutions is enabled: exactly that many, or fewer only if the grammar has fewer solutions (DEFAULT: unbounded if --multiple-solutions is enabled, and otherwise 1)" in
+    Arg.(value & opt (some int) None & info ["num-solutions"] ~doc)
   in
 
   let starting_depth_limit_flag =

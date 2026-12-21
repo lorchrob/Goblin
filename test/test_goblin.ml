@@ -1763,7 +1763,7 @@ let string_nonprintable_len () =
 let string_alphabet_bound () =
   let saved = !Flags.multiple_solutions, !Flags.num_solutions, !Flags.sols_per_iter in
   Flags.multiple_solutions := true;
-  Flags.num_solutions := 400;
+  Flags.num_solutions := Some 400;
   Flags.sols_per_iter := 400;
   Fun.protect
     ~finally:(fun () ->
@@ -1788,6 +1788,50 @@ let blocking_clause_var_names () =
     Dpll.get_dt_vars dt |> Utils.StringSet.elements |> lower |> List.sort compare
   in
   check (list string) "blocking clause names match the path encoding" expected actual
+
+(* Runs --multiple-solutions on a grammar and returns the solutions it prints *)
+let multiple_solutions file ~num ~per_iter =
+  let saved = !Flags.multiple_solutions, !Flags.num_solutions, !Flags.sols_per_iter, !Flags.seed in
+  let out, flush = Format.pp_get_formatter_output_functions Format.std_formatter () in
+  let buf = Buffer.create 256 in
+  Fun.protect ~finally:(fun () ->
+    let multiple, num, per_iter, seed = saved in
+    Format.pp_print_flush Format.std_formatter ();
+    Format.pp_set_formatter_output_functions Format.std_formatter out flush;
+    Flags.multiple_solutions := multiple;
+    Flags.num_solutions := num;
+    Flags.sols_per_iter := per_iter;
+    Flags.seed := seed) @@ fun () ->
+  Format.pp_print_flush Format.std_formatter ();
+  Format.pp_set_formatter_output_functions Format.std_formatter (Buffer.add_substring buf) ignore;
+  Flags.multiple_solutions := true;
+  Flags.num_solutions := Some num;
+  Flags.sols_per_iter := per_iter;
+  Flags.seed := Some 1;
+  ignore (main_pipeline ("../../../test/test_cases/" ^ file));
+  Format.pp_print_flush Format.std_formatter ();
+  Buffer.contents buf |> String.split_on_char '$' |> List.map String.trim
+  |> List.filter (fun s -> s <> "")
+
+(* The grammars have no String terminals, so a quoted value is an unfilled placeholder *)
+let check_solutions ~expected solutions =
+  check int "number of solutions" expected (List.length solutions);
+  check int "distinct solutions" expected (List.length (List.sort_uniq String.compare solutions));
+  List.iter (fun sol ->
+    if String.contains sol '"' then failf "Solution contains a placeholder: %s" sol
+  ) solutions
+
+let multiple_solutions_exact () =
+  multiple_solutions "multiple-solutions.gbl" ~num:3 ~per_iter:100
+  |> check_solutions ~expected:3
+
+let multiple_solutions_full_batch () =
+  multiple_solutions "multiple-solutions.gbl" ~num:2 ~per_iter:2
+  |> check_solutions ~expected:2
+
+let multiple_solutions_exhausted () =
+  multiple_solutions "multiple-solutions-small.gbl" ~num:10 ~per_iter:2
+  |> check_solutions ~expected:3
 
 let () =
   run "My_module" [
@@ -2030,6 +2074,9 @@ let () =
     "inh_attr_own_synth", [test_case "inh_attr_own_synth" `Quick inh_attr_own_synth]; 
     "index", [test_case "index" `Quick index]; 
     "too_many_constraints", [test_case "too_many_constraints" `Quick too_many_constraints]; 
+    "multiple_solutions_exact", [test_case "multiple_solutions_exact" `Quick multiple_solutions_exact];
+    "multiple_solutions_full_batch", [test_case "multiple_solutions_full_batch" `Quick multiple_solutions_full_batch];
+    "multiple_solutions_exhausted", [test_case "multiple_solutions_exhausted" `Quick multiple_solutions_exhausted];
     (*"msg2", [test_case "msg2" `Quick msg2]; *)
     (*"dd_test_another_ambiguous_reference_2", [test_case "dd_test_another_ambiguous_reference_2" `Quick dd_test_another_ambiguous_reference_2]; *)
 
