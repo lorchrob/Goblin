@@ -1852,6 +1852,10 @@ let position_after_multiline_string () =
 let comment_at_eof () =
   expect_ok "../../../test/test_cases/comment-at-eof.gbl"
 
+let int_literal_overflow () =
+  expect_error "../../../test/test_cases/int-literal-overflow.gbl"
+    "line 1, column 20): integer 99999999999999999999999999 exceeds the native integer range"
+
 let () =
   run "My_module" [
     "name_dot", [test_case "name_dot" `Quick name_dot];
@@ -2103,6 +2107,7 @@ let () =
     "position_after_comment", [test_case "position_after_comment" `Quick position_after_comment];
     "position_after_multiline_string", [test_case "position_after_multiline_string" `Quick position_after_multiline_string];
     "comment_at_eof", [test_case "comment_at_eof" `Quick comment_at_eof];
+    "int_literal_overflow", [test_case "int_literal_overflow" `Quick int_literal_overflow];
     (*"msg2", [test_case "msg2" `Quick msg2]; *)
     (*"dd_test_another_ambiguous_reference_2", [test_case "dd_test_another_ambiguous_reference_2" `Quick dd_test_another_ambiguous_reference_2]; *)
 

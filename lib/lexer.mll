@@ -125,7 +125,11 @@ rule read =
   }
   | int as p {
     Utils.debug_print Format.pp_print_string Format.std_formatter (p);
-    INTEGER (int_of_string p)
+    match int_of_string_opt p with
+    | Some i -> INTEGER i
+    | None ->
+      Utils.error (Printf.sprintf "integer %s exceeds the native integer range" p)
+        (Lexing.lexeme_start_p lexbuf)
   }
   | decimal as p {
     Utils.debug_print Format.pp_print_string Format.std_formatter (p);
