@@ -148,7 +148,8 @@ to set a seed, which will make Goblin consistently produce the same outputs for 
 To produce multiple outputs for a given input grammar, you can use the `--multiple-solutions` 
 flag, which will produce outputs delimited by a dollar sign (`$`).
 By default, this flag will cause Goblin to produce outputs indefinitely; 
-to fix the number of solutions, use `--num-solutions n` for some natural number `n`.
+to fix the number of solutions, use `--num-solutions n` for some positive integer `n`, 
+which produces exactly `n` outputs (or fewer, if the grammar has fewer than `n` solutions).
 
 For more information on Goblin's command-line arguments, use `--help`.
 
