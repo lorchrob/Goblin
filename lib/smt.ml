@@ -58,11 +58,8 @@ let read_get_model_response solver =
 
 let initialize_solver () : solver_instance =
   let cvc5 = Utils.find_command_in_path "cvc5" in
-  (* Goblin strings are byte strings, so the solver's alphabet is capped at the
-     code points that have a single-byte encoding *)
   let cmd = 
-    Printf.sprintf
-      "%s --produce-models --dag-thresh=0 --lang=smtlib2 --incremental --strings-alpha-card=256" 
+    Printf.sprintf "%s --produce-models --dag-thresh=0 --lang=smtlib2 --incremental" 
       cvc5 
   in
   let set_logic_command = Format.asprintf "(set-logic QF_BVSNIAFS)\n" in

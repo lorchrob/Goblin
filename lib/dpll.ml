@@ -154,17 +154,6 @@ let random_int_in_range: int -> int -> int
 = fun min max ->
   min + Random.int (max - min + 1) 
 
-(* Goblin strings are byte strings, so a code point above U+00FF has no encoding.
-   Bounding the alphabet at declaration keeps the solver from proposing one. *)
-let bound_string_alphabet: Smt.solver_instance -> string -> A.il_type -> unit
-= fun solver var ty -> match ty with
-  | A.String | Placeholder ->
-    Smt.issue_solver_command
-      (Format.asprintf
-        "(assert (str.in_re %s (re.* (re.range \"\\u{0}\" \"\\u{ff}\"))))\n" var)
-      solver
-  | Unit | Int | Bool | BitVector _ | BitList | ADT _ | Set _ -> ()
-
 let declare_smt_variables 
 = fun variable_stack declared_variables ctx solver blocking_clause_vars assertion_level -> 
   Utils.StringMap.iter (fun var ty -> 
@@ -182,8 +171,7 @@ let declare_smt_variables
         blocking_clause_vars := Utils.StringSet.add var !blocking_clause_vars; 
       let top = Stack.top variable_stack in 
       top := Utils.StringSet.add var !top;
-      Smt.issue_solver_command declaration_string solver;
-      bound_string_alphabet solver var ty
+      Smt.issue_solver_command declaration_string solver
   ) ctx 
 
 (* State expression nonterminals in terms of absolute paths from 
