@@ -333,12 +333,33 @@ let remove_circular_deps: ast -> ast
       ProdRule (nt, inhs, rhss, p)
   ) ast
 
-let check_scs_for_dep_terms: semantic_constraint list -> semantic_constraint list  
-= fun scs -> 
-  let dep_terms = List.fold_left (fun acc sc -> match sc with 
-| DerivedField (nt, _, _) -> Nt.Set.add nt acc 
-  | _ -> acc
+(* Inherited attribute arguments are read during the search, whereas derived
+   fields are only computed once the tree is closed, so the two cannot mix. *)
+let check_inh_args_for_dep_terms: Nt.Set.t -> grammar_element list -> unit
+= fun dep_terms ges ->
+  List.iter (fun ge -> match ge with
+  | Nonterminal (_, _, _, args, _) ->
+    List.iter (fun arg ->
+      let nts = Ast.get_nts_from_expr arg |> Nt.Set.of_list in
+      match Nt.Set.choose_opt (Nt.Set.inter dep_terms nts) with
+      | None -> ()
+      | Some nt ->
+        let msg = Format.asprintf
+          "Derived field %a mentioned in inherited attribute argument" Nt.pp nt
+        in
+        Utils.error msg (Ast.pos_of_expr arg)
+    ) args
+  | StubbedNonterminal _ -> ()
+  ) ges
+
+let check_scs_for_dep_terms: grammar_element list -> semantic_constraint list -> semantic_constraint list
+= fun ges scs ->
+  let dep_terms = List.fold_left (fun acc sc -> match sc with
+  | DerivedField (nt, _, _) -> Nt.Set.add nt acc
+  | AttrDef _
+  | SmtConstraint _ -> acc
   ) Nt.Set.empty scs in
+  check_inh_args_for_dep_terms dep_terms ges;
   let deps_to_convert = List.fold_left (fun acc sc -> match sc with 
   | DerivedField _ -> acc
   | AttrDef (_, expr, _)
@@ -366,11 +387,11 @@ let check_smt_exprs_for_dep_terms: ast -> ast
 = fun ast -> 
   List.map (fun element -> match element with 
   | TypeAnnotation (nt, ty, scs, p) -> 
-    let scs = check_scs_for_dep_terms scs in 
+    let scs = check_scs_for_dep_terms [] scs in
     TypeAnnotation (nt, ty, scs, p)
   | ProdRule (nt, inhs, rhss, p) -> 
     let rhss = List.map (fun rhs -> match rhs with
-    | Rhs (ges, scs, prob, p) -> Rhs (ges, check_scs_for_dep_terms scs, prob, p)
+    | Rhs (ges, scs, prob, p) -> Rhs (ges, check_scs_for_dep_terms ges scs, prob, p)
     | StubbedRhs _ -> rhs
     ) rhss in 
     ProdRule (nt, inhs, rhss, p)

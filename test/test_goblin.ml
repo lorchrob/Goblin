@@ -1740,6 +1740,12 @@ let derived_field_unreachable_rule () =
 let derived_field_cross_rule () =
   expect_ok "../../../test/test_cases/derived-field-cross-rule.gbl"
 
+(* A derived field has no value during the search, so passing one as an
+   inherited attribute argument must be rejected rather than read as zero *)
+let derived_field_inh_arg () =
+  expect_error "../../../test/test_cases/derived-field-inh-arg.gbl"
+    "Derived field A mentioned in inherited attribute argument"
+
 let negative_int () =
   let solver_ast, _, _ = main_pipeline "../../../test/test_cases/negative-int.gbl" in
   let rendered = Utils.capture_output SA.pp_print_solver_ast solver_ast in
@@ -1829,6 +1835,7 @@ let () =
     "solver_reply_rejected", [test_case "solver_reply_rejected" `Quick solver_reply_rejected];
     "derived_field_unreachable_rule", [test_case "derived_field_unreachable_rule" `Quick derived_field_unreachable_rule];
     "derived_field_cross_rule", [test_case "derived_field_cross_rule" `Quick derived_field_cross_rule];
+    "derived_field_inh_arg", [test_case "derived_field_inh_arg" `Quick derived_field_inh_arg];
     "negative_int", [test_case "negative_int" `Quick negative_int];
     "string_quote_len", [test_case "string_quote_len" `Quick string_quote_len];
     "string_nonprintable_len", [test_case "string_nonprintable_len" `Quick string_nonprintable_len];
