@@ -101,10 +101,14 @@ rule read =
   | "." { Utils.debug_print Format.pp_print_string Format.std_formatter "."; DOT }
   | "0b" { read_bits lexbuf }
   | "0x" { read_hex lexbuf }
-  | '"'[^ '"']*'"' as s   {
+  | '"' ([^ '"'] | "\"\"")* '"' as s   {
     let content = String.sub s 1 (String.length s - 2) in
     Utils.debug_print Format.pp_print_string Format.std_formatter ("\"" ^ content ^ "\" ");
-    STRING content
+    (* Literals are SMT-LIB strings, decoded so Goblin and the solver agree on their bytes *)
+    match Utils.unescape_smt_string content with
+    | decoded -> STRING decoded
+    | exception Failure msg ->
+      Utils.error ("invalid string literal: " ^ msg) (Lexing.lexeme_start_p lexbuf)
   }
   | int as p {
     Utils.debug_print Format.pp_print_string Format.std_formatter (p);

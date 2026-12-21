@@ -54,6 +54,8 @@ to SMT-LIB.
 **SMT-LIB types:**
 `Bool`, `Int`, `String`, `BitVec(n)` for any positive integer `n`
 
+All Goblin strings, both string literals in a grammar and string leaves in output terms, use SMT-LIB escaping: `""` is a double quote, `\u{h...}` is the byte with hex value `h` (at most `ff`), and any other character stands for its UTF-8 bytes (in output, every backslash and every byte outside printable ASCII, `0x20`–`0x7E`, is written as `\u{h...}`).
+
 **Non-standard types (supported by cvc5):**
 `List(Bool)`, `Set(String)`
 

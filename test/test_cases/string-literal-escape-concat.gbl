@@ -1,0 +1,4 @@
+// Escapes inside literals combine with str.++ the same way on both sides
+<S> ::= <A> <B> { <A> = "x\u{41}y"; <B> <- str.++("x\u{41}", "y"); };
+<A> :: String;
+<B> :: String;

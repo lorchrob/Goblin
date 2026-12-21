@@ -1691,8 +1691,177 @@ let unit_production_satisfied_accepted () =
   | Ok () -> ()
   | Error msg -> failf "A term satisfying <A>.<N> < 0 was rejected: %s" msg
 
+let expect_ok input =
+  let solver_ast, _, ast = main_pipeline input in
+  match CheckSolverAst.check_solver_ast ast solver_ast with
+  | Ok _ -> ()
+  | Error msg -> fail msg
+
+(* Characters the grammar lexer admits but the model-response lexer does not.
+   Rejected where they are written, in every kind of name that reaches a symbol. *)
+let name_dot () =
+  expect_error "../../../test/test_cases/name-dot.gbl"
+    "nonterminal name 'a.b' may not contain '.'"
+
+let name_plus () =
+  expect_error "../../../test/test_cases/name-plus.gbl"
+    "nonterminal name 'a+b' may not contain '+'"
+
+let name_star () =
+  expect_error "../../../test/test_cases/name-star.gbl"
+    "nonterminal name 'a*b' may not contain '*'"
+
+let attr_name_inh_plus () =
+  expect_error "../../../test/test_cases/attr-name-inh-plus.gbl"
+    "attribute name 'v+w' may not contain '+'"
+
+let attr_name_synth_dot () =
+  expect_error "../../../test/test_cases/attr-name-synth-dot.gbl"
+    "attribute name 'a.b' may not contain '.'"
+
+let name_legal_chars () =
+  expect_ok "../../../test/test_cases/name-legal-chars.gbl"
+
+(* A reply the model parser cannot read is reported rather than asserted on.
+   `expect_error` matches Failure only, so an assertion failure fails the test. *)
+let solver_reply_unreadable () =
+  expect_error "../../../test/test_cases/solver-reply-unreadable.gbl"
+    "could not read the solver's model response"
+
+let solver_reply_rejected () =
+  expect_error "../../../test/test_cases/solver-reply-rejected.gbl"
+    "the solver rejected a command"
+
+(* A derived field abstracts one occurrence, so it must not remove the
+   nonterminal's type from the context the rest of the grammar shares *)
+let derived_field_unreachable_rule () =
+  expect_ok "../../../test/test_cases/derived-field-unreachable-rule.gbl"
+
+let derived_field_cross_rule () =
+  expect_ok "../../../test/test_cases/derived-field-cross-rule.gbl"
+
+(* A derived field has no value during the search, so passing one as an
+   inherited attribute argument must be rejected rather than read as zero *)
+let derived_field_inh_arg () =
+  expect_error "../../../test/test_cases/derived-field-inh-arg.gbl"
+    "Derived field A mentioned in inherited attribute argument"
+
+let negative_int () =
+  let solver_ast, _, _ = main_pipeline "../../../test/test_cases/negative-int.gbl" in
+  let rendered = Utils.capture_output SA.pp_print_solver_ast solver_ast in
+  if contains_substring rendered "(- " then
+    failf "Negative integer rendered in SMT-LIB syntax: %S" rendered;
+  if not (contains_substring rendered "-92") then
+    failf "Expected -92 in rendered term, got %S" rendered
+
+(* SMT-LIB escapes in a model reply must be decoded, or a leaf's value is the
+   source text of the literal and its length contradicts the asserted str.len *)
+let string_quote_len () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-quote-len.gbl" in
+  check string "one double-quote character" "\"\n" output
+
+let string_nonprintable_len () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-nonprintable-len.gbl" in
+  check string "one NUL character" "\000\n" output
+
+(* Grammar literals are decoded the way the solver reads them, so a derived
+   field built from the same literal must serialize to the same bytes *)
+let string_literal_escape () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-literal-escape.gbl" in
+  check string "two BEL bytes" "\007\007\n" output
+
+let string_literal_escape_concat () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-literal-escape-concat.gbl" in
+  check string "xAy twice" "xAyxAy\n" output
+
+let string_literal_utf8 () =
+  let _, output, _ = main_pipeline "../../../test/test_cases/string-literal-utf8.gbl" in
+  check string "the UTF-8 bytes of the literal" "\xc3\xa9\n" output
+
+let string_literal_wide () =
+  expect_error "../../../test/test_cases/string-literal-wide.gbl"
+    "invalid string literal: code point U+100 has no single-byte encoding"
+
+(* Blocking clauses filter the model by these names, so any divergence between
+   the two encodings silently blocks nothing and every solution repeats *)
+let blocking_clause_var_names () =
+  let root = [Nt.User "S", Some 0, Some 0] in
+  let a = root @ [Nt.User "A", Some 0, Some 0] in
+  let b = root @ [Nt.User "_count", Some 1, Some 0] in
+  let leaf p = { Dpll.path = p; expansion = Dpll.Terminal (Ast.Int, None) } in
+  let dt = { Dpll.path = root; expansion = Dpll.Children [leaf a; leaf b] } in
+  let lower = List.map String.lowercase_ascii in
+  let expected = List.map Dpll.string_of_path [a; b] |> lower |> List.sort compare in
+  let actual =
+    Dpll.get_dt_vars dt |> Utils.StringSet.elements |> lower |> List.sort compare
+  in
+  check (list string) "blocking clause names match the path encoding" expected actual
+
+(* Runs --multiple-solutions on a grammar and returns the solutions it prints *)
+let multiple_solutions file ~num ~per_iter =
+  let saved = !Flags.multiple_solutions, !Flags.num_solutions, !Flags.sols_per_iter, !Flags.seed in
+  let out, flush = Format.pp_get_formatter_output_functions Format.std_formatter () in
+  let buf = Buffer.create 256 in
+  Fun.protect ~finally:(fun () ->
+    let multiple, num, per_iter, seed = saved in
+    Format.pp_print_flush Format.std_formatter ();
+    Format.pp_set_formatter_output_functions Format.std_formatter out flush;
+    Flags.multiple_solutions := multiple;
+    Flags.num_solutions := num;
+    Flags.sols_per_iter := per_iter;
+    Flags.seed := seed) @@ fun () ->
+  Format.pp_print_flush Format.std_formatter ();
+  Format.pp_set_formatter_output_functions Format.std_formatter (Buffer.add_substring buf) ignore;
+  Flags.multiple_solutions := true;
+  Flags.num_solutions := Some num;
+  Flags.sols_per_iter := per_iter;
+  Flags.seed := Some 1;
+  ignore (main_pipeline ("../../../test/test_cases/" ^ file));
+  Format.pp_print_flush Format.std_formatter ();
+  Buffer.contents buf |> String.split_on_char '$' |> List.map String.trim
+  |> List.filter (fun s -> s <> "")
+
+(* The grammars have no String terminals, so a quoted value is an unfilled placeholder *)
+let check_solutions ~expected solutions =
+  check int "number of solutions" expected (List.length solutions);
+  check int "distinct solutions" expected (List.length (List.sort_uniq String.compare solutions));
+  List.iter (fun sol ->
+    if String.contains sol '"' then failf "Solution contains a placeholder: %s" sol
+  ) solutions
+
+let multiple_solutions_exact () =
+  multiple_solutions "multiple-solutions.gbl" ~num:3 ~per_iter:100
+  |> check_solutions ~expected:3
+
+let multiple_solutions_full_batch () =
+  multiple_solutions "multiple-solutions.gbl" ~num:2 ~per_iter:2
+  |> check_solutions ~expected:2
+
+let multiple_solutions_exhausted () =
+  multiple_solutions "multiple-solutions-small.gbl" ~num:10 ~per_iter:2
+  |> check_solutions ~expected:3
+
 let () =
   run "My_module" [
+    "name_dot", [test_case "name_dot" `Quick name_dot];
+    "name_plus", [test_case "name_plus" `Quick name_plus];
+    "name_star", [test_case "name_star" `Quick name_star];
+    "attr_name_inh_plus", [test_case "attr_name_inh_plus" `Quick attr_name_inh_plus];
+    "attr_name_synth_dot", [test_case "attr_name_synth_dot" `Quick attr_name_synth_dot];
+    "name_legal_chars", [test_case "name_legal_chars" `Quick name_legal_chars];
+    "solver_reply_unreadable", [test_case "solver_reply_unreadable" `Quick solver_reply_unreadable];
+    "solver_reply_rejected", [test_case "solver_reply_rejected" `Quick solver_reply_rejected];
+    "derived_field_unreachable_rule", [test_case "derived_field_unreachable_rule" `Quick derived_field_unreachable_rule];
+    "derived_field_cross_rule", [test_case "derived_field_cross_rule" `Quick derived_field_cross_rule];
+    "derived_field_inh_arg", [test_case "derived_field_inh_arg" `Quick derived_field_inh_arg];
+    "negative_int", [test_case "negative_int" `Quick negative_int];
+    "string_quote_len", [test_case "string_quote_len" `Quick string_quote_len];
+    "string_nonprintable_len", [test_case "string_nonprintable_len" `Quick string_nonprintable_len];
+    "string_literal_escape", [test_case "string_literal_escape" `Quick string_literal_escape];
+    "string_literal_escape_concat", [test_case "string_literal_escape_concat" `Quick string_literal_escape_concat];
+    "string_literal_utf8", [test_case "string_literal_utf8" `Quick string_literal_utf8];
+    "string_literal_wide", [test_case "string_literal_wide" `Quick string_literal_wide];
+    "blocking_clause_var_names", [test_case "blocking_clause_var_names" `Quick blocking_clause_var_names];
 
 
     "check_dt6_valid", [test_case "check_dt6_valid" `Quick check_dt6_valid];
@@ -1917,6 +2086,9 @@ let () =
     "inh_attr_own_synth", [test_case "inh_attr_own_synth" `Quick inh_attr_own_synth]; 
     "index", [test_case "index" `Quick index]; 
     "too_many_constraints", [test_case "too_many_constraints" `Quick too_many_constraints]; 
+    "multiple_solutions_exact", [test_case "multiple_solutions_exact" `Quick multiple_solutions_exact];
+    "multiple_solutions_full_batch", [test_case "multiple_solutions_full_batch" `Quick multiple_solutions_full_batch];
+    "multiple_solutions_exhausted", [test_case "multiple_solutions_exhausted" `Quick multiple_solutions_exhausted];
     (*"msg2", [test_case "msg2" `Quick msg2]; *)
     (*"dd_test_another_ambiguous_reference_2", [test_case "dd_test_another_ambiguous_reference_2" `Quick dd_test_another_ambiguous_reference_2]; *)
 

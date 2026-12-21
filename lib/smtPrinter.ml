@@ -162,7 +162,7 @@ let rec pp_print_expr: ?nt_prefix:string -> TC.context -> Format.formatter -> A.
       Format.fprintf ppf "%d" i
     else 
       Format.fprintf ppf "(- %d)" (i * -1)
-  | StrConst (str, _) -> Format.fprintf ppf "\"%s\"" str
+  | StrConst (str, _) -> Format.fprintf ppf "\"%s\"" (Utils.escape_smt_string str)
   | PhConst _ -> Utils.crash "Error: String constants can only be in dependencies (of the form 'nonterminal <- string_literal')"
   | BLConst _ -> Utils.crash "BitList literals not yet fully supported"
   | BVCast (width, e, _) -> 

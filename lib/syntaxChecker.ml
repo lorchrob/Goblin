@@ -333,12 +333,33 @@ let remove_circular_deps: ast -> ast
       ProdRule (nt, inhs, rhss, p)
   ) ast
 
-let check_scs_for_dep_terms: semantic_constraint list -> semantic_constraint list  
-= fun scs -> 
-  let dep_terms = List.fold_left (fun acc sc -> match sc with 
-| DerivedField (nt, _, _) -> Nt.Set.add nt acc 
-  | _ -> acc
+(* Inherited attribute arguments are read during the search, whereas derived
+   fields are only computed once the tree is closed, so the two cannot mix. *)
+let check_inh_args_for_dep_terms: Nt.Set.t -> grammar_element list -> unit
+= fun dep_terms ges ->
+  List.iter (fun ge -> match ge with
+  | Nonterminal (_, _, _, args, _) ->
+    List.iter (fun arg ->
+      let nts = Ast.get_nts_from_expr arg |> Nt.Set.of_list in
+      match Nt.Set.choose_opt (Nt.Set.inter dep_terms nts) with
+      | None -> ()
+      | Some nt ->
+        let msg = Format.asprintf
+          "Derived field %a mentioned in inherited attribute argument" Nt.pp nt
+        in
+        Utils.error msg (Ast.pos_of_expr arg)
+    ) args
+  | StubbedNonterminal _ -> ()
+  ) ges
+
+let check_scs_for_dep_terms: grammar_element list -> semantic_constraint list -> semantic_constraint list
+= fun ges scs ->
+  let dep_terms = List.fold_left (fun acc sc -> match sc with
+  | DerivedField (nt, _, _) -> Nt.Set.add nt acc
+  | AttrDef _
+  | SmtConstraint _ -> acc
   ) Nt.Set.empty scs in
+  check_inh_args_for_dep_terms dep_terms ges;
   let deps_to_convert = List.fold_left (fun acc sc -> match sc with 
   | DerivedField _ -> acc
   | AttrDef (_, expr, _)
@@ -366,11 +387,11 @@ let check_smt_exprs_for_dep_terms: ast -> ast
 = fun ast -> 
   List.map (fun element -> match element with 
   | TypeAnnotation (nt, ty, scs, p) -> 
-    let scs = check_scs_for_dep_terms scs in 
+    let scs = check_scs_for_dep_terms [] scs in
     TypeAnnotation (nt, ty, scs, p)
   | ProdRule (nt, inhs, rhss, p) -> 
     let rhss = List.map (fun rhs -> match rhs with
-    | Rhs (ges, scs, prob, p) -> Rhs (ges, check_scs_for_dep_terms scs, prob, p)
+    | Rhs (ges, scs, prob, p) -> Rhs (ges, check_scs_for_dep_terms ges scs, prob, p)
     | StubbedRhs _ -> rhs
     ) rhss in 
     ProdRule (nt, inhs, rhss, p)
@@ -487,8 +508,58 @@ let check_no_redefinitions rhs = match rhs with
     else 
       rhs 
 
+(* The grammar lexer admits these in an identifier but the model-response lexer
+   does not, so a name carrying one cannot be read back out of an SMT symbol *)
+let reserved_name_chars = ['.'; '+'; '*']
+
+let check_name: string -> string -> Lexing.position -> unit
+= fun kind name p ->
+  match List.find_opt (String.contains name) reserved_name_chars with
+  | None -> ()
+  | Some c ->
+    Utils.error (Format.asprintf "%s '%s' may not contain '%c'" kind name c) p
+
+let check_nt_name: Nt.t -> Lexing.position -> unit
+= fun nt p -> match nt with
+  | Nt.User s -> check_name "nonterminal name" s p
+  | SynthAttr attr -> check_name "attribute name" attr p
+  | InhAttr (nt, attr) ->
+    check_name "nonterminal name" nt p;
+    check_name "attribute name" attr p
+  | Stub _ -> ()
+
+let check_sc_name: semantic_constraint -> unit
+= fun sc -> match sc with
+  | DerivedField (nt, _, p) -> check_nt_name nt p
+  | AttrDef (attr, _, p) -> check_name "attribute name" attr p
+  | SmtConstraint _ -> ()
+
+(* Names are checked wherever they are written, declarations and uses alike,
+   whether or not the rule carrying them is reachable *)
+let check_names: ast -> ast
+= fun ast ->
+  List.iter (fun element -> match element with
+  | ProdRule (nt, inhs, rhss, p) ->
+    check_nt_name nt p;
+    List.iter (fun (attr, _) -> check_name "attribute name" attr p) inhs;
+    List.iter (fun rhs -> match rhs with
+    | StubbedRhs _ -> ()
+    | Rhs (ges, scs, _, _) ->
+      List.iter (fun ge -> match ge with
+      | Nonterminal (nt, _, _, _, p) -> check_nt_name nt p
+      | StubbedNonterminal _ -> ()
+      ) ges;
+      List.iter check_sc_name scs
+    ) rhss
+  | TypeAnnotation (nt, _, scs, p) ->
+    check_nt_name nt p;
+    List.iter check_sc_name scs
+  ) ast;
+  ast
+
 let check_syntax: prod_rule_map -> Nt.Set.t -> ast -> ast 
 = fun prm nt_set ast -> 
+  let ast = check_names ast in
   (*let ast = sort_ast ast in*) (* Maybe need this in non-dpll engines? *)
   let start_symbol = match Ast.start_symbol ast with
   | Some nt -> nt
