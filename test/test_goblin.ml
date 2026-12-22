@@ -1746,6 +1746,26 @@ let derived_field_inh_arg () =
   expect_error "../../../test/test_cases/derived-field-inh-arg.gbl"
     "Derived field A mentioned in inherited attribute argument"
 
+let expect_term input expected =
+  let solver_ast, _, ast = main_pipeline input in
+  (match CheckSolverAst.check_solver_ast ast solver_ast with
+  | Ok _ -> ()
+  | Error msg -> fail msg);
+  check string "rendered term" (expected ^ "\n")
+    (Utils.capture_output SA.pp_print_solver_ast solver_ast)
+
+(* Each call site's argument constrains only that occurrence of the callee *)
+let inh_attr_two_calls () =
+  expect_term "../../../test/test_cases/inh-attr-two-calls.gbl"
+    "(S@{0}[0] (L@{0}[0] (E@{0}[0] 1)) (L@{0}[1] (E@{0}[0] 2)))"
+
+let inh_attr_two_calls_recursive () =
+  expect_ok "../../../test/test_cases/inh-attr-two-calls-recursive.gbl"
+
+let inh_attr_two_calls_options () =
+  expect_term "../../../test/test_cases/inh-attr-two-calls-options.gbl"
+    "(S@{0}[0] (L@{0}[0] (E@{0}[0] 1)) (L@{0}[1] (E@{1}[0] 2) (E@{1}[1] 2)))"
+
 let negative_int () =
   let solver_ast, _, _ = main_pipeline "../../../test/test_cases/negative-int.gbl" in
   let rendered = Utils.capture_output SA.pp_print_solver_ast solver_ast in
@@ -1854,6 +1874,9 @@ let () =
     "derived_field_unreachable_rule", [test_case "derived_field_unreachable_rule" `Quick derived_field_unreachable_rule];
     "derived_field_cross_rule", [test_case "derived_field_cross_rule" `Quick derived_field_cross_rule];
     "derived_field_inh_arg", [test_case "derived_field_inh_arg" `Quick derived_field_inh_arg];
+    "inh_attr_two_calls", [test_case "inh_attr_two_calls" `Quick inh_attr_two_calls];
+    "inh_attr_two_calls_recursive", [test_case "inh_attr_two_calls_recursive" `Quick inh_attr_two_calls_recursive];
+    "inh_attr_two_calls_options", [test_case "inh_attr_two_calls_options" `Quick inh_attr_two_calls_options];
     "negative_int", [test_case "negative_int" `Quick negative_int];
     "string_quote_len", [test_case "string_quote_len" `Quick string_quote_len];
     "string_nonprintable_len", [test_case "string_nonprintable_len" `Quick string_nonprintable_len];
