@@ -499,14 +499,15 @@ let check_no_redefinitions rhs = match rhs with
     | Ast.DerivedField (nt, _, _) -> [nt] 
     | SmtConstraint _ | AttrDef _ -> []
     ) scs in 
-    let derived_fields' = derived_fields |> Nt.Set.of_list |> Nt.Set.to_list in 
-    if not (List.equal Nt.equal derived_fields derived_fields') then 
-      let msg = Format.asprintf "Production rule RHS %a contains more than one derived field definition for the same nonterminal (derived field (you might also have to look at the type annotations to find the duplicates)"
+    let is_duplicate nt = List.length (List.filter (Nt.equal nt) derived_fields) > 1 in
+    match List.find_opt is_duplicate derived_fields with
+    | Some nt ->
+      let msg = Format.asprintf "Production rule RHS %a contains more than one derived field definition for nonterminal <%a> (a definition may also come from its type annotation)"
         Ast.pp_print_prod_rule_rhs rhs 
+        Nt.pp nt
       in 
       Utils.error msg p
-    else 
-      rhs 
+    | None -> rhs
 
 (* The grammar lexer admits these in an identifier but the model-response lexer
    does not, so a name carrying one cannot be read back out of an SMT symbol *)
