@@ -24,9 +24,9 @@ let filename = ref None
 let selected_engine = ref DpllMono
 let output_format = ref SExpression 
 let num_solutions = ref None 
-let starting_depth_limit = ref 5 
-let restart_rate = ref 10000 
-let sols_per_iter = ref 100 
+let starting_depth_limit = ref 16 
+let restart_rate = ref 1000 
+let sols_per_iter = ref 30 
 let seed = ref None
 
 let parse_args () = 
@@ -115,18 +115,18 @@ let parse_args () =
   in
 
   let starting_depth_limit_flag =
-    let doc = "Starting depth limit for iterative deepening search" in 
-    Arg.(value & opt int 5 & info ["starting-depth-limit"] ~doc)
+    let doc = "Starting depth limit for iterative deepening search (DEFAULT: 16)" in 
+    Arg.(value & opt int 16 & info ["starting-depth-limit"] ~doc)
   in
 
   let restart_rate_flag =
-    let doc = "Specify the restart rate (number of iterations without finding a solution before restarting)" in 
-    Arg.(value & opt int 10000 & info ["restart-rate"] ~doc)
+    let doc = "Specify the restart rate (number of iterations without finding a solution before restarting) (DEFAULT: 1000)" in 
+    Arg.(value & opt int 1000 & info ["restart-rate"] ~doc)
   in
 
   let sols_per_iter_flag =
-    let doc = "Specify the number of solutions to collect from each initial solution when --multiple_solutions is enabled (DEFAULT: 100)" in
-    Arg.(value & opt int 100 & info ["sols-per-iter"] ~doc)
+    let doc = "Specify the number of solutions to collect from each initial solution when --multiple_solutions is enabled (DEFAULT: 30)" in
+    Arg.(value & opt int 30 & info ["sols-per-iter"] ~doc)
   in
 
   let seed_flag = 
