@@ -190,7 +190,7 @@ def kids_nu(n):
     return [c for c in n.kids if not c.label.startswith('_')]
 
 
-# Serializers of the paper's case studies (evaluation/c.gbl, csv.gbl, xml.gbl)
+# Serializers of the paper's case studies (ICSE26/evaluation/c.gbl, csv.gbl, xml.gbl)
 def ser_c(n):
     L, k = n.label, kids_nu(n)
     if L == 'statement':

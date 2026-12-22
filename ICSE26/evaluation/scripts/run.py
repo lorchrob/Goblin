@@ -10,8 +10,8 @@ Goblin unchanged; otherwise Goblin runs with its defaults. Runs the `goblin` fou
 on PATH, or the binary named by the GOBLIN environment variable.
 
 Example:
-  python3 evaluation/scripts/run.py evaluation/c.gbl 3600 c.out
-  python3 evaluation/scripts/analyze.py evaluation/c.gbl c.out --serializer c --duration 3600
+  python3 ICSE26/evaluation/scripts/run.py ICSE26/evaluation/c.gbl 3600 c.out
+  python3 ICSE26/evaluation/scripts/analyze.py ICSE26/evaluation/c.gbl c.out --serializer c --duration 3600
 """
 import os
 import subprocess
