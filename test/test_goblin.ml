@@ -1766,6 +1766,19 @@ let inh_attr_two_calls_options () =
   expect_term "../../../test/test_cases/inh-attr-two-calls-options.gbl"
     "(S@{0}[0] (L@{0}[0] (E@{0}[0] 1)) (L@{0}[1] (E@{1}[0] 2) (E@{1}[1] 2)))"
 
+(* Derived fields may be defined in any order, including before the ones they use *)
+let derived_field_order () =
+  expect_term "../../../test/test_cases/derived-field-order.gbl"
+    "(S@{0}[0] (B 1) (A 2))"
+
+let derived_field_order_dependent () =
+  expect_term "../../../test/test_cases/derived-field-order-dependent.gbl"
+    "(S@{0}[0] (C 7) (B 6) (A 5))"
+
+let derived_field_duplicate () =
+  expect_error "../../../test/test_cases/derived-field-duplicate.gbl"
+    "contains more than one derived field definition for nonterminal <A>"
+
 let negative_int () =
   let solver_ast, _, _ = main_pipeline "../../../test/test_cases/negative-int.gbl" in
   let rendered = Utils.capture_output SA.pp_print_solver_ast solver_ast in
@@ -1877,6 +1890,9 @@ let () =
     "inh_attr_two_calls", [test_case "inh_attr_two_calls" `Quick inh_attr_two_calls];
     "inh_attr_two_calls_recursive", [test_case "inh_attr_two_calls_recursive" `Quick inh_attr_two_calls_recursive];
     "inh_attr_two_calls_options", [test_case "inh_attr_two_calls_options" `Quick inh_attr_two_calls_options];
+    "derived_field_order", [test_case "derived_field_order" `Quick derived_field_order];
+    "derived_field_order_dependent", [test_case "derived_field_order_dependent" `Quick derived_field_order_dependent];
+    "derived_field_duplicate", [test_case "derived_field_duplicate" `Quick derived_field_duplicate];
     "negative_int", [test_case "negative_int" `Quick negative_int];
     "string_quote_len", [test_case "string_quote_len" `Quick string_quote_len];
     "string_nonprintable_len", [test_case "string_nonprintable_len" `Quick string_nonprintable_len];
