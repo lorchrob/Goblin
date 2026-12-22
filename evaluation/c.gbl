@@ -22,7 +22,7 @@
 <block-statements> ::= 
       <_decls_down> <block-statement> <block-statements> 
       { <block-statement>.<_decls_down> = <_decls_down> ; 
-        <block-statements>.<_decls_down> = union(<block-statement>.<_decls_up>, <_decls_down>) ; }
+        <block-statements>.<_decls_down> = set.union(<block-statement>.<_decls_up>, <_decls_down>) ; }
      | <nil> ;
 
 <block-statement> ::= 
@@ -35,7 +35,7 @@
 <declaration> ::= 
     <_decls_down> <_decls_up> <id> <expr> 
     //!! no redeclaration
-  { not (set.member(<id>, <_decls_down>)) ; <_decls_up> = union(<_decls_down>, set.singleton(<id>)) ; 
+  { not (set.member(<id>, <_decls_down>)) ; <_decls_up> = set.union(<_decls_down>, set.singleton(<id>)) ; 
     <expr>.<_decls_down> = <_decls_down> ; } 
   | <_decls_down> <_decls_up> <id> 
   //!! no redeclaration
@@ -69,7 +69,7 @@
          | <i> ;
 
 //!! lowercase ascii constraint
-<id> :: String { str.in_re (<id>, (re_star (re_range ("a","z")))) ; not (<id> = "") ; } ;
+<id> :: String { str.in_re (<id>, (re.* (re.range ("a","z")))) ; not (<id> = "") ; } ;
 
 <i> :: Int;
 
