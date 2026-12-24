@@ -48,6 +48,7 @@ or how to integrate Goblin into your fuzzing workflow.
 
 ### Citing Goblin
 
+```
 @inproceedings{goblin_icse26,
 author = {Lorch, Robert and Dar, Muhammad Daniyal Pirwani and Tinelli, Cesare and Chowdhury, Omar},
 title = {Parse this! Summoning Context-Sensitive Inputs with Goblin},
@@ -64,3 +65,4 @@ keywords = {context-sensitive fuzzing, input generation},
 location = {Rio de Janeiro, Brazil},
 series = {ICSE '26}
 }
+```
